@@ -55,5 +55,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "release $v [skip ci]" || echo "nothing to commit"
-          git tag "$v"
-          git push --follow-tags
+          git tag -a "$v" -m "$v"
+          git push --atomic origin "HEAD:${GITHUB_REF_NAME}" "refs/tags/$v"
