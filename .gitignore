@@ -1,0 +1,11 @@
+# Test / build output
+*.test
+*.out
+coverage.*
+
+# Local-only notes
+release-process.txt
+
+# OS / editor
+.DS_Store
+Thumbs.db

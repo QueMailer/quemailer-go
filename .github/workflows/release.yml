@@ -1,0 +1,59 @@
+name: release
+
+on:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    if: ${{ !contains(github.event.head_commit.message, '--skip-release') && !contains(github.event.head_commit.message, '[skip ci]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.21"
+
+      - name: Test
+        run: |
+          test -z "$(gofmt -l .)" || { echo 'run gofmt'; gofmt -l .; exit 1; }
+          go vet ./...
+          go build ./...
+          go test ./... -race -count=1
+
+      - name: Compute next version
+        id: ver
+        run: |
+          latest=$(git tag -l 'v*' | sort -V | tail -n1)
+          if [ -z "$latest" ]; then
+            next="v0.1.0"
+          else
+            v=${latest#v}
+            major=${v%%.*}; rest=${v#*.}; minor=${rest%%.*}; patch=${rest#*.}
+            next="v${major}.${minor}.$((patch + 1))"
+          fi
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+          echo "Releasing $next (latest was ${latest:-none})"
+
+      - name: Sync Version constant
+        run: |
+          v='${{ steps.ver.outputs.next }}'
+          sed -i -E "s/^const Version = \".*\"/const Version = \"${v#v}\"/" quemailer.go
+          gofmt -w quemailer.go
+
+      - name: Commit, tag and push
+        run: |
+          v='${{ steps.ver.outputs.next }}'
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "release $v [skip ci]" || echo "nothing to commit"
+          git tag "$v"
+          git push --follow-tags
